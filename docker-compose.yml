@@ -1,0 +1,45 @@
+services:
+
+  # ── n8n (imagen oficial sin tocar) ──────────────────────────────────────────
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: cybersec-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD}    # ← CAMBIA ESTO
+      - GENERIC_TIMEZONE=Europe/Madrid
+      - TZ=Europe/Madrid
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - scraper
+    networks:
+      - cybersec-net
+
+  # ── Scraper Python (contenedor separado) ─────────────────────────────────────
+  scraper:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cybersec-scraper:latest
+    container_name: cybersec-scraper
+    restart: unless-stopped
+    networks:
+      - cybersec-net
+    # NO expone puerto al exterior, solo accesible desde n8n por nombre de servicio
+
+volumes:
+  n8n_data:
+    driver: local
+
+networks:
+  cybersec-net:
+    driver: bridge

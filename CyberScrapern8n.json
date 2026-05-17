@@ -1,0 +1,98 @@
+{
+  "name": "🛡️ CyberSec Daily Scraper → Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 8 * * *" }]
+        }
+      },
+      "id": "1",
+      "name": "⏰ Daily Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://scraper:8080/scrape",
+        "options": { "timeout": 30000 }
+      },
+      "id": "2",
+      "name": "🐍 Call Scraper API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "mensajes",
+        "options": {}
+      },
+      "id": "3",
+      "name": "✂️ Split Message Chunks",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $vars.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.mensajes }}",
+        "additionalFields": {
+          "parse_mode": "MarkdownV2",
+          "disable_web_page_preview": false
+        }
+      },
+      "id": "4",
+      "name": "📱 Send Chunk to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [960, 300],
+      "credentials": { "telegramApi": { "name": "Telegram Bot" } }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [{
+            "leftValue": "={{ $('🐍 Call Scraper API').item.json.criticas }}",
+            "rightValue": 0,
+            "operator": { "type": "number", "operation": "gt" }
+          }]
+        }
+      },
+      "id": "5",
+      "name": "🚨 Has Critical Alerts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [960, 500]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $vars.TELEGRAM_CHAT_ID }}",
+        "text": "🚨 *ALERTA CRÍTICA*\n\n*{{ $('🐍 Call Scraper API').item.json.criticas }} vulnerabilidad\\(es\\) CRÍTICA\\(S\\)* detectadas hoy\\.\n\n⚡ Revisa el informe y aplica parches\\.",
+        "additionalFields": { "parse_mode": "MarkdownV2" }
+      },
+      "id": "6",
+      "name": "🔴 Critical Alert Ping",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1200, 420],
+      "credentials": { "telegramApi": { "name": "Telegram Bot" } }
+    }
+  ],
+  "connections": {
+    "⏰ Daily Trigger":       { "main": [[{ "node": "🐍 Call Scraper API",      "type": "main", "index": 0 }]] },
+    "🐍 Call Scraper API":    { "main": [[
+      { "node": "✂️ Split Message Chunks", "type": "main", "index": 0 },
+      { "node": "🚨 Has Critical Alerts?", "type": "main", "index": 0 }
+    ]]},
+    "✂️ Split Message Chunks": { "main": [[{ "node": "📱 Send Chunk to Telegram", "type": "main", "index": 0 }]] },
+    "🚨 Has Critical Alerts?": { "main": [
+      [{ "node": "🔴 Critical Alert Ping", "type": "main", "index": 0 }],
+      []
+    ]}
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "n8nVersion": "1.68.0" }
+}
